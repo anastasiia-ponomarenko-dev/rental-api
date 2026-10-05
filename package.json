@@ -1,12 +1,15 @@
 {
   "scripts": {
-    "lint": "eslint \"*.{ts,js,html}\" \"{config,models,routes,postman}/**/*.{ts,js,html}\"",
-    "lint:fix": "eslint \"*.{ts,js,html}\" \"{config,models,routes,postman}/**/*.{ts,js,html}\"",
+    "lint": "eslint \"*.{ts,js,html}\" \"{config,models,routes,postman,helpers,controllers}/**/*.{ts,js,html}\"",
+    "lint:fix": "eslint \"*.{ts,js,html}\" \"{config,models,routes,postman,helpers,controllers}/**/*.{ts,js,html}\"",
     "lint:fix-path": "eslint $npm_config_path --fix"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "body-parser": "^2.3.0",
     "cors": "^2.8.6",
     "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
     "mongodb": "^7.6.0",
     "mongoose": "^9.10.1"
   },
@@ -21,7 +24,7 @@
     "eslint-plugin-prettier": "5.4.0",
     "eslint-plugin-promise": "7.0.0",
     "eslint-plugin-todo-plz": "1.3.0",
-    "prettier": "^3.8.1",
-    "globals": "^17.13.0"
+    "globals": "^17.13.0",
+    "prettier": "^3.8.1"
   }
 }

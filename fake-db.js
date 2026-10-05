@@ -1,53 +1,76 @@
-const Rental = require("./models/rental")
-
+const Rental = require('./models/rental')
+const User = require('./models/user')
 
 class FakeDB {
-    constructor(){
-       this.rentals =  [{
-    title: "Nice view on ocean",
-    city: "San Francisco",
-    street: "Main street",
-    category: "condo",
-    image: "https://booksync-jerga-prod.s3.amazonaws.com/uploads/rental/image/5/image.jpeg",
-    bedrooms: 4,
-    shared: true,
-    description: "Very nice apartment in center of the city.",
-    dailyRate: 43
-    },
-    {
-    title: "Modern apartment in center",
-    city: "New York",
-    street: "Time Square",
-    category: "apartment",
-    image: "https://booksync-jerga-prod.s3.amazonaws.com/uploads/rental/image/5/image.jpeg",
-    bedrooms: 1,
-    shared: false,
-    description: "Very nice apartment in center of the city.",
-    dailyRate: 11
-    },
-    {
-    title: "Old house in nature",
-    city: "Spisska Nova Ves",
-    street: "Banicka 1",
-    category: "house",
-    image: "https://booksync-jerga-prod.s3.amazonaws.com/uploads/rental/image/5/image.jpeg",
-    bedrooms: 5,
-    shared: true,
-    description: "Very nice apartment in center of the city.",
-    dailyRate: 23}]
-    };
-    async cleanDb() {
-    await Rental.deleteMany({});
+  constructor() {
+    this.rentals = [
+      {
+        title: 'Nice view on ocean',
+        city: 'San Francisco',
+        street: 'Main street',
+        category: 'condo',
+        image: 'https://booksync-jerga-prod.s3.amazonaws.com/uploads/rental/image/5/image.jpeg',
+        bedrooms: 4,
+        shared: true,
+        description: 'Very nice apartment in center of the city.',
+        dailyRate: 43,
+      },
+      {
+        title: 'Modern apartment in center',
+        city: 'New York',
+        street: 'Time Square',
+        category: 'apartment',
+        image: 'https://booksync-jerga-prod.s3.amazonaws.com/uploads/rental/image/5/image.jpeg',
+        bedrooms: 1,
+        shared: false,
+        description: 'Very nice apartment in center of the city.',
+        dailyRate: 11,
+      },
+      {
+        title: 'Old house in nature',
+        city: 'Spisska Nova Ves',
+        street: 'Banicka 1',
+        category: 'house',
+        image: 'https://booksync-jerga-prod.s3.amazonaws.com/uploads/rental/image/5/image.jpeg',
+        bedrooms: 5,
+        shared: true,
+        description: 'Very nice apartment in center of the city.',
+        dailyRate: 23,
+      },
+    ]
+    this.users = [
+      {
+        username: 'Test User',
+        email: 'test@gmail.com',
+        password: 'testtest',
+      },
+    ]
+  }
+  async cleanDb() {
+    await User.deleteMany({})
+    await Rental.deleteMany({})
   }
 
-  async pushRentalsToDb() {
-    await Rental.insertMany(this.rentals);
+  async pushDataToDb() {
+    const user = new User(this.users[0])
+    await user.save()
+
+    const rentals = this.rentals.map((rental) => ({
+      ...rental,
+      user: user._id,
+    }))
+
+    const savedRentals = await Rental.insertMany(rentals)
+
+    user.rentals.push(...savedRentals.map((rental) => rental._id))
+
+    await user.save()
   }
 
   async seedDb() {
-    await this.cleanDb();
-    await this.pushRentalsToDb();
+    await this.cleanDb()
+    await this.pushDataToDb()
   }
 }
 
-module.exports = FakeDB;
+module.exports = FakeDB
