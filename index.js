@@ -1,25 +1,30 @@
-const express = require('express');
-const mongoose = require('mongoose');
-const config = require('./config/dev');
-const Rental = require('./models/rental');
-const FakeDB = require('./fake-db');
-const cors = require('cors');
+const express = require('express')
+const mongoose = require('mongoose')
 
-const rentalRoutes = require('./routes/rentals');
+const config = require('./config/dev')
+// const Rental = require('./models/rental')
+// const FakeDB = require('./fake-db')
+const cors = require('cors')
+const userRoutes = require('./routes/users')
 
-mongoose.connect(config.DB_URL).then(()=> {
-    // const fakeDB = new FakeDB();
-    // fakeDB.seedDb();
-});
+const rentalRoutes = require('./routes/rentals')
 
-const app = express();
+mongoose.connect(config.DB_URL).then(() => {
+  // const fakeDB = new FakeDB()
+  // fakeDB.seedDb()
+})
 
-app.use(cors());
+const app = express()
+app.use(express.json())
+app.use(express.urlencoded({ extended: true }))
 
-app.use('/api/v1/rentals', rentalRoutes);
+app.use(cors())
 
-const PORT = process.env.PORT || 3001;
+app.use('/api/v1/rentals', rentalRoutes)
+app.use('/api/v1/users', userRoutes)
 
-app.listen(PORT, function(){
-    console.log('I am running');
-});
+const PORT = process.env.PORT || 3001
+
+app.listen(PORT, function () {
+  console.log('I am running')
+})
