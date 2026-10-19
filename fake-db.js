@@ -44,6 +44,11 @@ class FakeDB {
         email: 'test@gmail.com',
         password: 'testtest',
       },
+      {
+        username: 'Test User1',
+        email: 'test1@gmail.com',
+        password: 'testtest1',
+      },
     ]
   }
   async cleanDb() {
@@ -53,7 +58,9 @@ class FakeDB {
 
   async pushDataToDb() {
     const user = new User(this.users[0])
+    const user2 = new User(this.users[1])
     await user.save()
+    await user2.save()
 
     const rentals = this.rentals.map((rental) => ({
       ...rental,
@@ -65,6 +72,7 @@ class FakeDB {
     user.rentals.push(...savedRentals.map((rental) => rental._id))
 
     await user.save()
+    await user2.save()
   }
 
   async seedDb() {

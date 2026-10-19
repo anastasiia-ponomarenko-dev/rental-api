@@ -33,6 +33,7 @@ const userSchema = new Schema({
       ref: 'Rental',
     },
   ],
+  bookings: [{ type: Schema.Types.ObjectId, ref: 'Booking' }],
 })
 userSchema.methods.isSamePassword = function (requestedPassword) {
   return bcrypt.compareSync(requestedPassword, this.password)
