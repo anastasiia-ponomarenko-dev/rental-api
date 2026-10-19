@@ -6,7 +6,7 @@ const config = require('./config/dev')
 // const FakeDB = require('./fake-db')
 const cors = require('cors')
 const userRoutes = require('./routes/users')
-
+const bookingRoutes = require('./routes/bookings')
 const rentalRoutes = require('./routes/rentals')
 
 mongoose.connect(config.DB_URL).then(() => {
@@ -22,6 +22,7 @@ app.use(cors())
 
 app.use('/api/v1/rentals', rentalRoutes)
 app.use('/api/v1/users', userRoutes)
+app.use('/api/v1/bookings', bookingRoutes)
 
 const PORT = process.env.PORT || 3001
 

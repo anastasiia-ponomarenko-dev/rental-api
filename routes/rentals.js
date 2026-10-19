@@ -8,7 +8,7 @@ router.get('/secret', UserCtrl.authMiddleware, function (req, res) {
 })
 router.get('', async function (req, res) {
   try {
-    const foundRentals = await Rental.find({})
+    const foundRentals = await Rental.find({}).select('-bookings')
 
     res.json(foundRentals)
   } catch (err) {
@@ -21,12 +21,12 @@ router.get('', async function (req, res) {
 
 router.get('/:id', async function (req, res) {
   const rentalId = req.params.id
-  const foundRental = await Rental.findById(rentalId)
+  const foundRental = await Rental.findById(rentalId).populate('user', 'username -_id').populate('bookings', 'startAt endAt -_id').exec()
 
   if (!foundRental) {
-    res.status(422).send({ errors: [{ title: 'Rental Error!', detail: 'could not find Rental!' }] })
+    return res.status(404).send({ errors: [{ title: 'Rental Error!', detail: 'could not find Rental!' }] })
   }
-  res.json(foundRental)
+  return res.json(foundRental)
 })
 
 module.exports = router

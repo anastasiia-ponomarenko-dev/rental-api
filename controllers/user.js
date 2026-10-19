@@ -12,7 +12,7 @@ exports.auth = router.post('/auth', async function (req, res) {
   try {
     const currentUser = await User.findOne({ email })
     if (!currentUser) {
-      return res.status(422).send({ errors: [{ title: 'Invalid User!', detail: 'User does not exist' }] })
+      return res.status(422).send({ errors: [{ title: 'Invalid User', detail: 'User does not exist!' }] })
     }
     if (currentUser.isSamePassword(password)) {
       const token = jwt.sign(
@@ -24,6 +24,16 @@ exports.auth = router.post('/auth', async function (req, res) {
         { expiresIn: '1h' },
       )
       return res.json(token)
+    }
+    if (!currentUser.isSamePassword(password)) {
+      return res.status(401).send({
+        errors: [
+          {
+            title: 'Invalid password',
+            detail: 'Password is incorrect!',
+          },
+        ],
+      })
     }
   } catch (error) {
     return res.status(422).send({
@@ -63,7 +73,8 @@ exports.authMiddleware = async function (req, res, next) {
   if (token) {
     const tokenData = parseToken(token)
     try {
-      const foundUser = await User.findById(tokenData.userId)
+      const foundUser = await User.findById(tokenData.userId).populate('rentals').populate('bookings')
+
       if (foundUser) {
         res.locals.user = tokenData
         next()
@@ -73,6 +84,16 @@ exports.authMiddleware = async function (req, res, next) {
     } catch (error) {
       return res.status(422).send({ errors: normalizeErrors(error.errors) })
     }
+  }
+  if (!token) {
+    return res.status(401).send({
+      errors: [
+        {
+          title: 'Unauthorized',
+          detail: 'You must be logged in to make a booking!',
+        },
+      ],
+    })
   }
 }
 function parseToken(token) {
