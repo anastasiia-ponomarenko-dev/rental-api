@@ -10,7 +10,7 @@ exports.createBooking = async function (req, res) {
 
   const today = moment().startOf('day')
   const bookingStart = moment(startAt).startOf('day')
-  const bookingEnd = moment(startAt).startOf('day')
+  const bookingEnd = moment(endAt).startOf('day')
   if (bookingStart.isBefore(today)) {
     return res.status(422).send({
       errors: [
@@ -26,7 +26,7 @@ exports.createBooking = async function (req, res) {
       errors: [
         {
           title: 'Invalid Date!',
-          detail: 'End date cannot be after start date!',
+          detail: 'End date must be after start date!',
         },
       ],
     })
@@ -53,7 +53,7 @@ exports.createBooking = async function (req, res) {
   })
 
   try {
-    const foundRental = await Rental.findById(rental._id).populate('bookings').populate('user').exec()
+    const foundRental = await Rental.findById(rental).populate('bookings').populate('user').exec()
 
     if (foundRental.user._id.equals(user.userId)) {
       return res.status(422).send({
