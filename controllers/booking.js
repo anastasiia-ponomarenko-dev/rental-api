@@ -4,6 +4,26 @@ const User = require('../models/user')
 const normalizeErrors = require('../helpers/mongoose')
 const moment = require('moment')
 
+exports.getBookings = async function (req, res) {
+  try {
+    const user = res.locals.user
+
+    const foundBookings = await Booking.find({
+      user: user.userId,
+    })
+      .populate('rental')
+      .exec()
+
+    return res.json(foundBookings)
+  } catch (error) {
+    console.error('GET BOOKINGS ERROR:', error)
+
+    return res.status(500).json({
+      error: error.message,
+    })
+  }
+}
+
 exports.createBooking = async function (req, res) {
   const { startAt, endAt, totalPrice, guests, days, rental } = req.body
   const user = res.locals.user
@@ -94,6 +114,7 @@ exports.createBooking = async function (req, res) {
     })
   }
 }
+
 function isValidBooking(proposeBooking, rental) {
   if (!rental.bookings || rental.bookings.length === 0) {
     return true
