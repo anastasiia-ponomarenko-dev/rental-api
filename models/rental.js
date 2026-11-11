@@ -14,6 +14,7 @@ const rentallSchema = new Schema({
   createdAt: { type: Date, default: Date.now },
   user: { type: Schema.Types.ObjectId, ref: 'User' },
   bookings: [{ type: Schema.Types.ObjectId, ref: 'Booking' }],
+  deletedAt: { type: Date, default: null },
 })
 
 module.exports = mongoose.model('Rental', rentallSchema)

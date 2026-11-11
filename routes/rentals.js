@@ -24,6 +24,7 @@ router.get('/cities', async function (req, res) {
   try {
     const search = req.query.search || ''
     const cities = await Rental.distinct('city', {
+      deletedAt: null,
       city: {
         $regex: `^${search}`,
         $options: 'i',
@@ -46,8 +47,10 @@ router.get('/manage', UserCtrl.authMiddleware, async function (req, res) {
   }
 })
 router.get('/:id', async function (req, res) {
-  const rentalId = req.params.id
-  const foundRental = await Rental.findById(rentalId)
+  const foundRental = await Rental.findOne({
+    _id: req.params.id,
+    deletedAt: null,
+  })
     .populate('user', 'username -_id')
     .populate('bookings', 'startAt endAt user -_id')
     .exec()
@@ -60,7 +63,6 @@ router.get('/:id', async function (req, res) {
 router.delete('/:id', UserCtrl.authMiddleware, async function (req, res) {
   try {
     const foundRental = await Rental.findById(req.params.id)
-      .populate('user', '_id')
       .populate({
         path: 'bookings',
         select: 'endAt',
@@ -70,20 +72,124 @@ router.delete('/:id', UserCtrl.authMiddleware, async function (req, res) {
       })
       .exec()
 
-    const rentalId = foundRental._id
+    if (!foundRental) {
+      return res.status(404).json({
+        errors: [
+          {
+            title: 'Rental Not Found!',
+            detail: 'Rental does not exist!',
+          },
+        ],
+      })
+    }
 
-    const result = await Rental.deleteOne({ _id: rentalId })
+    if (String(foundRental.user) !== String(res.locals.user.userId)) {
+      return res.status(403).json({
+        errors: [
+          {
+            title: 'Invalid User!',
+            detail: "You're not rental owner!",
+          },
+        ],
+      })
+    }
 
-    const updateResult = await User.updateOne({ _id: res.locals.user.userId }, { $pull: { rentals: rentalId } })
+    if (foundRental.deletedAt) {
+      return res.status(409).json({
+        errors: [
+          {
+            title: 'Already Deleted!',
+            detail: 'This rental has already been deleted.',
+          },
+        ],
+      })
+    }
+
+    if (foundRental.bookings.length > 0) {
+      return res.status(409).json({
+        errors: [
+          {
+            title: 'Active Bookings!',
+            detail: 'You cannot delete rental with active bookings!',
+          },
+        ],
+      })
+    }
+
+    foundRental.deletedAt = new Date()
+    await foundRental.save()
 
     return res.json({
       status: 'deleted',
-      deletedCount: result.deletedCount,
-      updateUser: updateResult.updateUser,
+      rentalId: foundRental._id,
+      deletedAt: foundRental.deletedAt,
+    })
+  } catch {
+    return res.status(500).json({
+      errors: [
+        {
+          title: 'Delete Error!',
+          detail: 'Failed to delete rental.',
+        },
+      ],
+    })
+  }
+})
+router.patch('/:id/restore', UserCtrl.authMiddleware, async function (req, res) {
+  try {
+    const foundRental = await Rental.findById(req.params.id)
+
+    if (!foundRental) {
+      return res.status(404).json({
+        errors: [
+          {
+            title: 'Rental Not Found!',
+            detail: 'Rental does not exist!',
+          },
+        ],
+      })
+    }
+
+    if (String(foundRental.user) !== String(res.locals.user.userId)) {
+      return res.status(403).json({
+        errors: [
+          {
+            title: 'Invalid User!',
+            detail: "You're not rental owner!",
+          },
+        ],
+      })
+    }
+
+    if (!foundRental.deletedAt) {
+      return res.status(409).json({
+        errors: [
+          {
+            title: 'Already Active!',
+            detail: 'This rental is already active!',
+          },
+        ],
+      })
+    }
+
+    foundRental.deletedAt = null
+    await foundRental.save()
+
+    return res.json({
+      status: 'restored',
+      rentalId: foundRental._id,
+      deletedAt: foundRental.deletedAt,
     })
   } catch (error) {
+    console.error('RESTORE RENTAL ERROR:', error)
+
     return res.status(500).json({
-      error: error.message,
+      errors: [
+        {
+          title: 'Restore Error!',
+          detail: 'Failed to restore rental.',
+        },
+      ],
     })
   }
 })
@@ -126,8 +232,12 @@ router.post('', UserCtrl.authMiddleware, upload.single('image'), async function 
 router.get('', async function (req, res) {
   try {
     const city = req.query.city
-    const query = city ? { city: { $regex: `^${city}$`, $options: 'i' } } : {}
-
+    const query = {
+      deletedAt: null,
+      ...(city && {
+        city: { $regex: `^${city}$`, $options: 'i' },
+      }),
+    }
     const foundRentals = await Rental.find(query).select('-bookings')
     if (city && foundRentals.length === 0) {
       return res.status(404).send({ errors: [{ title: 'No Rental Found!', detail: `There are no Rentals for city ${city}` }] })

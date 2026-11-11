@@ -62,18 +62,19 @@ exports.createBooking = async function (req, res) {
     })
   }
 
-  const booking = new Booking({
-    startAt,
-    endAt,
-    totalPrice,
-    guests,
-    days,
-    user: user.userId,
-    rental: rental._id,
-  })
-
   try {
     const foundRental = await Rental.findById(rental).populate('bookings').populate('user').exec()
+
+    if (!foundRental || foundRental.deletedAt) {
+      return res.status(404).send({
+        errors: [
+          {
+            title: 'Rental Unavailable!',
+            detail: 'This rental does not exist or is no longer available!',
+          },
+        ],
+      })
+    }
 
     if (foundRental.user._id.equals(user.userId)) {
       return res.status(422).send({
@@ -85,20 +86,25 @@ exports.createBooking = async function (req, res) {
         ],
       })
     }
-    if (isValidBooking(booking, foundRental)) {
-      await booking.save()
-      foundRental.bookings.push(booking._id)
-      await foundRental.save()
-      await User.updateOne(
-        { _id: user.userId },
-        {
-          $push: {
-            bookings: booking._id,
-          },
-        },
-      )
-      return res.json({ created: true })
-    } else {
+
+    const booking = new Booking({
+      startAt,
+      endAt,
+      totalPrice,
+      guests,
+      days,
+      user: user.userId,
+      rental: foundRental._id,
+
+      rentalSnapshot: {
+        title: foundRental.title,
+        city: foundRental.city,
+        category: foundRental.category,
+        image: foundRental.image,
+      },
+    })
+
+    if (!isValidBooking(booking, foundRental)) {
       return res.status(422).send({
         errors: [
           {
@@ -108,7 +114,25 @@ exports.createBooking = async function (req, res) {
         ],
       })
     }
+
+    await booking.save()
+
+    foundRental.bookings.push(booking._id)
+    await foundRental.save()
+
+    await User.updateOne(
+      { _id: user.userId },
+      {
+        $push: {
+          bookings: booking._id,
+        },
+      },
+    )
+
+    return res.json({ created: true })
   } catch (error) {
+    console.error('CREATE BOOKING ERROR:', error)
+
     return res.status(422).send({
       errors: normalizeErrors(error.errors || {}),
     })
