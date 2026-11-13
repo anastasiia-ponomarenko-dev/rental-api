@@ -15,7 +15,50 @@ const storage = multer.diskStorage({
   },
 })
 
-const upload = multer({ storage })
+const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+
+const upload = multer({
+  storage,
+
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB
+  },
+
+  fileFilter: (req, file, cb) => {
+    if (!allowedTypes.includes(file.mimetype)) {
+      return cb(new Error('Only JPG, PNG and WebP images are allowed.'))
+    }
+
+    cb(null, true)
+  },
+})
+const uploadImage = (req, res, next) => {
+  upload.single('image')(req, res, (error) => {
+    if (error instanceof multer.MulterError) {
+      return res.status(422).json({
+        errors: [
+          {
+            title: 'Image Upload Error!',
+            detail: error.code === 'LIMIT_FILE_SIZE' ? 'Image size must not exceed 5 MB.' : error.message,
+          },
+        ],
+      })
+    }
+
+    if (error) {
+      return res.status(422).json({
+        errors: [
+          {
+            title: 'Invalid Image!',
+            detail: error.message,
+          },
+        ],
+      })
+    }
+
+    next()
+  })
+}
 
 router.get('/secret', UserCtrl.authMiddleware, function (req, res) {
   res.json({ secret: true })
@@ -124,14 +167,107 @@ router.delete('/:id', UserCtrl.authMiddleware, async function (req, res) {
       rentalId: foundRental._id,
       deletedAt: foundRental.deletedAt,
     })
-  } catch {
-    return res.status(500).json({
-      errors: [
-        {
-          title: 'Delete Error!',
-          detail: 'Failed to delete rental.',
-        },
-      ],
+  } catch (error) {
+    return res.status(422).send({
+      errors: normalizeErrors(error.errors),
+    })
+  }
+})
+router.patch('/:id', UserCtrl.authMiddleware, uploadImage, async function (req, res) {
+  try {
+    const user = res.locals.user
+
+    const foundRental = await Rental.findById(req.params.id)
+
+    if (!foundRental) {
+      return res.status(404).json({
+        errors: [
+          {
+            title: 'Rental Not Found!',
+            detail: 'Rental does not exist!',
+          },
+        ],
+      })
+    }
+    if (String(foundRental.user) !== String(user.userId)) {
+      return res.status(403).json({
+        errors: [
+          {
+            title: 'Invalid User!',
+            detail: "You're not rental owner!",
+          },
+        ],
+      })
+    }
+    if (foundRental.deletedAt) {
+      return res.status(409).json({
+        errors: [
+          {
+            title: 'Rental Deleted!',
+            detail: 'Restore this rental before editing.',
+          },
+        ],
+      })
+    }
+    const allowedFields = [
+      'title',
+      'city',
+      'street',
+      'country',
+      'category',
+      'bedrooms',
+      'guests',
+      'beds',
+      'shared',
+      'description',
+      'dailyRate',
+    ]
+    if (req.body.amenities !== undefined) {
+      let parsedAmenities
+
+      try {
+        parsedAmenities = JSON.parse(req.body.amenities)
+      } catch {
+        return res.status(422).json({
+          errors: [
+            {
+              title: 'Invalid Amenities!',
+              detail: 'Amenities must be a valid JSON array.',
+            },
+          ],
+        })
+      }
+
+      const allowedAmenities = ['COOLING', 'HEATING', 'IRON', 'WORKING_AREA', 'WASHING_MACHINE', 'DISHWASHER']
+
+      if (!Array.isArray(parsedAmenities) || !parsedAmenities.every((value) => allowedAmenities.includes(value))) {
+        return res.status(422).json({
+          errors: [
+            {
+              title: 'Invalid Amenities!',
+              detail: 'One or more amenities are invalid.',
+            },
+          ],
+        })
+      }
+
+      foundRental.amenities = parsedAmenities
+    }
+
+    for (const field of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+        foundRental.set(field, req.body[field])
+      }
+    }
+    if (req.file) {
+      foundRental.image = req.file.filename
+    }
+
+    await foundRental.save()
+    return res.status(200).send(foundRental)
+  } catch (error) {
+    return res.status(422).send({
+      errors: normalizeErrors(error.errors),
     })
   }
 })
@@ -181,37 +317,66 @@ router.patch('/:id/restore', UserCtrl.authMiddleware, async function (req, res) 
       deletedAt: foundRental.deletedAt,
     })
   } catch (error) {
-    console.error('RESTORE RENTAL ERROR:', error)
-
-    return res.status(500).json({
-      errors: [
-        {
-          title: 'Restore Error!',
-          detail: 'Failed to restore rental.',
-        },
-      ],
+    return res.status(422).send({
+      errors: normalizeErrors(error.errors),
     })
   }
 })
-router.post('', UserCtrl.authMiddleware, upload.single('image'), async function name(req, res) {
-  const { title, city, street, country, category, bedrooms, shared, description, dailyRate } = req.body
-  const user = res.locals.user
-  const rental = new Rental({
-    title,
-    city,
-    street,
-    category,
-    country,
-    bedrooms,
-    shared,
-    description,
-    dailyRate,
-    image: req.file?.filename,
-    user: user.userId,
-  })
-  rental.user = user.userId
+router.post('', UserCtrl.authMiddleware, uploadImage, async function (req, res) {
   try {
-    const newRental = await Rental.create(rental)
+    const { title, city, street, country, category, bedrooms, guests, beds, shared, description, dailyRate, amenities } = req.body
+
+    const user = res.locals.user
+
+    let parsedAmenities = []
+
+    if (amenities) {
+      try {
+        parsedAmenities = JSON.parse(amenities)
+      } catch {
+        return res.status(422).json({
+          errors: [
+            {
+              title: 'Invalid Amenities!',
+              detail: 'Amenities must be a valid JSON array.',
+            },
+          ],
+        })
+      }
+    }
+
+    const allowedAmenities = ['COOLING', 'HEATING', 'IRON', 'WORKING_AREA', 'WASHING_MACHINE', 'DISHWASHER']
+
+    if (!Array.isArray(parsedAmenities) || !parsedAmenities.every((value) => allowedAmenities.includes(value))) {
+      return res.status(422).json({
+        errors: [
+          {
+            title: 'Invalid Amenities!',
+            detail: 'One or more amenities are invalid.',
+          },
+        ],
+      })
+    }
+
+    const rental = new Rental({
+      title,
+      city,
+      street,
+      country,
+      category,
+      bedrooms,
+      guests,
+      beds,
+      shared,
+      description,
+      dailyRate,
+      amenities: parsedAmenities,
+      image: req.file?.filename,
+      user: user.userId,
+    })
+
+    const newRental = await rental.save()
+
     await User.updateOne(
       { _id: user.userId },
       {
@@ -221,10 +386,11 @@ router.post('', UserCtrl.authMiddleware, upload.single('image'), async function 
       },
     )
 
-    return res.json(newRental)
+    return res.status(201).json(newRental)
   } catch (error) {
-    return res.status(422).send({
-      errors: normalizeErrors(error.errors),
+    return res.status(422).json({
+      error: error.message,
+      errors: normalizeErrors(error.errors || {}),
     })
   }
 })

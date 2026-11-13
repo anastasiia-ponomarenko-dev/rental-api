@@ -75,6 +75,16 @@ exports.createBooking = async function (req, res) {
         ],
       })
     }
+    if (!Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > foundRental.guests) {
+      return res.status(422).json({
+        errors: [
+          {
+            title: 'Invalid Guests!',
+            detail: `This rental allows a maximum of ${foundRental.guests} guests.`,
+          },
+        ],
+      })
+    }
 
     if (foundRental.user._id.equals(user.userId)) {
       return res.status(422).send({
