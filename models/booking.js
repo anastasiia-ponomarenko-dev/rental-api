@@ -10,6 +10,16 @@ const bookingSchema = new Schema({
   createdAt: { type: Date, default: Date.now },
   user: { type: Schema.Types.ObjectId, ref: 'User' },
   rental: { type: Schema.Types.ObjectId, ref: 'Rental' },
+  paymentStatus: {
+    type: String,
+    enum: ['pending', 'paid', 'failed', 'awaiting_approval', 'refund_pending', 'declined', 'cancelled'],
+    default: 'pending',
+  },
+  stripePaymentIntentId: { type: String, default: null },
+  paymentExpiresAt: { type: Date, default: null },
+  platformFee: { type: Number, default: 0 },
+  ownerAmount: { type: Number, default: 0 },
+  stripeRefundId: { type: String, default: null },
 })
 
 module.exports = mongoose.model('Booking', bookingSchema)

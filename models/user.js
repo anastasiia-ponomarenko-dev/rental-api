@@ -34,6 +34,8 @@ const userSchema = new Schema({
     },
   ],
   bookings: [{ type: Schema.Types.ObjectId, ref: 'Booking' }],
+  stripeAccountId: { type: String, default: null },
+  avatar: { type: String, default: null },
 })
 userSchema.methods.isSamePassword = function (requestedPassword) {
   return bcrypt.compareSync(requestedPassword, this.password)
