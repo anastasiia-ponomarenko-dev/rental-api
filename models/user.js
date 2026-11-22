@@ -34,6 +34,7 @@ const userSchema = new Schema({
     },
   ],
   bookings: [{ type: Schema.Types.ObjectId, ref: 'Booking' }],
+  reviews: [{ type: Schema.Types.ObjectId, ref: 'Review' }],
   stripeAccountId: { type: String, default: null },
   avatar: { type: String, default: null },
 })

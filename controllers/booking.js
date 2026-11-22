@@ -40,9 +40,7 @@ exports.getOwnerBookings = async function (req, res) {
       .exec()
 
     return res.json(bookings)
-  } catch (error) {
-    console.error('Get owner bookings error:', error.message)
-
+  } catch {
     return res.status(500).json({
       errors: [
         {
@@ -150,6 +148,53 @@ exports.createPaymentIntent = async function (req, res) {
 
     if (booking.stripePaymentIntentId) {
       const existingIntent = await stripe.paymentIntents.retrieve(booking.stripePaymentIntentId)
+
+      if (existingIntent.status === 'succeeded') {
+        const validPayment =
+          existingIntent.id === booking.stripePaymentIntentId &&
+          existingIntent.metadata?.bookingId === String(booking._id) &&
+          existingIntent.amount === amount &&
+          existingIntent.currency === 'usd' &&
+          existingIntent.amount_received === amount
+
+        if (!validPayment) {
+          return res.status(409).json({
+            errors: [
+              {
+                title: 'Payment Error',
+                detail: 'Payment details do not match the booking.',
+              },
+            ],
+          })
+        }
+
+        const totalCents = amount
+        const platformFeeCents = Math.round(totalCents * 0.1)
+
+        await Booking.updateOne(
+          {
+            _id: booking._id,
+            paymentStatus: 'pending',
+            stripePaymentIntentId: existingIntent.id,
+          },
+          {
+            $set: {
+              paymentStatus: 'awaiting_approval',
+              platformFee: platformFeeCents / 100,
+              ownerAmount: (totalCents - platformFeeCents) / 100,
+            },
+          },
+        )
+
+        return res.status(409).json({
+          errors: [
+            {
+              title: 'Payment Already Completed',
+              detail: 'Payment was successful. Your booking is awaiting owner approval. Refresh your bookings.',
+            },
+          ],
+        })
+      }
 
       if (
         ['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(existingIntent.status) &&
@@ -379,9 +424,7 @@ exports.confirmBooking = async function (req, res) {
       _id: updatedBooking._id,
       paymentStatus: updatedBooking.paymentStatus,
     })
-  } catch (error) {
-    console.error('Confirm booking error:', error.message)
-
+  } catch {
     return res.status(500).json({
       errors: [{ title: 'Booking Error', detail: 'Failed to confirm booking.' }],
     })

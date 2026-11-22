@@ -28,9 +28,7 @@ exports.getUser = async function (req, res) {
     }
 
     return res.json(foundUser)
-  } catch (error) {
-    console.error('Get user error:', error)
-
+  } catch {
     return res.status(500).json({
       errors: [
         {
@@ -95,9 +93,7 @@ exports.updateProfile = async function (req, res) {
     }
 
     return res.json(user)
-  } catch (error) {
-    console.error('Update profile error:', error)
-
+  } catch {
     return res.status(500).json({
       errors: [
         {
@@ -157,9 +153,7 @@ exports.changePassword = async function (req, res) {
     return res.json({
       message: 'Password changed successfully.',
     })
-  } catch (error) {
-    console.error('Change password error:', error)
-
+  } catch {
     return res.status(500).json({
       errors: [{ title: 'Password Error', detail: 'Failed to change password.' }],
     })
@@ -232,9 +226,7 @@ exports.uploadAvatar = async function (req, res) {
     }
 
     return res.json(user)
-  } catch (error) {
-    console.error('Upload avatar error:', error)
-
+  } catch {
     return res.status(500).json({
       errors: [
         {
