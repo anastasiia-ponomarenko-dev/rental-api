@@ -20,6 +20,7 @@ const bookingSchema = new Schema({
   platformFee: { type: Number, default: 0 },
   ownerAmount: { type: Number, default: 0 },
   stripeRefundId: { type: String, default: null },
+  review: { type: Schema.Types.ObjectId, ref: 'Review', default: null },
 })
 
 module.exports = mongoose.model('Booking', bookingSchema)

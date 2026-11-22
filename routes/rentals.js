@@ -5,7 +5,7 @@ const User = require('../models/user')
 const UserCtrl = require('../controllers/user')
 const normalizeErrors = require('../helpers/mongoose')
 
-const uploadImage = require('../helpers/mongoose')
+const uploadImage = require('../helpers/uploadImage')
 
 router.get('/secret', UserCtrl.authMiddleware, function (req, res) {
   res.json({ secret: true })
@@ -43,6 +43,13 @@ router.get('/:id', async function (req, res) {
   })
     .populate('user', 'username _id avatar')
     .populate('bookings', 'startAt endAt user -_id paymentStatus')
+    .populate({
+      path: 'reviews',
+      populate: {
+        path: 'user',
+        select: 'username avatar',
+      },
+    })
     .exec()
 
   if (!foundRental) {

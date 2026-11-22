@@ -7,6 +7,7 @@ const cors = require('cors')
 const userRoutes = require('./routes/users')
 const bookingRoutes = require('./routes/bookings')
 const rentalRoutes = require('./routes/rentals')
+const reviewRoutes = require('./routes/reviews')
 const BookingCtrl = require('./controllers/booking')
 const path = require('path')
 
@@ -38,6 +39,7 @@ app.use(cors())
 app.use('/api/v1/rentals', rentalRoutes)
 app.use('/api/v1/users', userRoutes)
 app.use('/api/v1/bookings', bookingRoutes)
+app.use('/api/v1/reviews', reviewRoutes)
 
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
 
